@@ -125,9 +125,9 @@ function drawCar3D(cx,cz,body,isPlayer){
  drawBox3D(cx,.88,cz-1.64,.48,.17,.08,'#fff0c4');drawBox3D(cx,.88,cz+1.64,.5,.18,.08,'#e42d37');
  if(isPlayer){drawBox3D(cx,1.64,cz+.2,1.25,.12,2.45,'#17191e');drawBox3D(cx,1.12,cz+1.72,2.05,.18,.18,'#17191e')}
 }
-function drawWorld3D(){
+function drawWorld3D(delta){
  gl.viewport(0,0,world.width,world.height);gl.clearColor(.68,.55,.43,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- cameraFollow+=(px-1-cameraFollow)*Math.min(1,d*4.5);const camX=cameraFollow*.42,proj=perspective(1.02,W/H,.1,180),view=lookAt([camX,7.2,13.5],[camX*.2,0,-23],[0,1,0]);vp=matMul(proj,view);
+ cameraFollow+=(px-1-cameraFollow)*Math.min(1,delta*4.5);const camX=cameraFollow*.42,proj=perspective(1.02,W/H,.1,180),view=lookAt([camX,7.2,13.5],[camX*.2,0,-23],[0,1,0]);vp=matMul(proj,view);
  drawBox3D(0,17,-105,13,9,.3,'#edb77f');
  drawBox3D(0,-.45,-43,12,.5,115,'#383c43');
  drawBox3D(-6.25,-.25,-43,1,.5,115,'#b9b3a7');drawBox3D(6.25,-.25,-43,1,.5,115,'#b9b3a7');
@@ -172,7 +172,7 @@ if(state==='play'&&!paused){t+=d;
 if(vol&&ac){vol.gain.setTargetAtTime(state==='play'&&!paused&&!mute?.045+speedKmh/5200:0,ac.currentTime,.12);hum.frequency.setTargetAtTime(72+speedKmh*1.45,ac.currentTime,.1)}
 x.clearRect(0,0,W,H);
 x.clearRect(0,0,W,H);
-drawWorld3D();
+drawWorld3D(d);
 // Racing-game HUD
 x.fillStyle='rgba(10,14,22,.88)';x.fillRect(0,0,W,82);
 text('XP '+Math.floor(score/10),W*.13,29,15,'#45d5d0');text('🏆 '+Math.floor(score/5),W*.29,29,15,'#f4c34f');

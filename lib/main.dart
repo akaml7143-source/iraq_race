@@ -42,14 +42,7 @@ class _GameScreenState extends State<GameScreen> {
   late final FlutterTts tts;
   bool loading = true;
   bool pageLoaded = false;
-  bool ttsInitialized = false;
   bool ttsReady = false;
-
-  void _finishLoadingWhenReady() {
-    if (mounted && pageLoaded && ttsInitialized && loading) {
-      setState(() => loading = false);
-    }
-  }
 
   Future<void> _configureTts() async {
     try {
@@ -82,9 +75,6 @@ class _GameScreenState extends State<GameScreen> {
       } catch (_) {
         ttsReady = false;
       }
-    } finally {
-      ttsInitialized = true;
-      _finishLoadingWhenReady();
     }
   }
 
@@ -119,7 +109,7 @@ class _GameScreenState extends State<GameScreen> {
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
           pageLoaded = true;
-          _finishLoadingWhenReady();
+          if (mounted) setState(() => loading = false);
         },
         onWebResourceError: (error) {
           if (mounted && error.isForMainFrame == true) {
