@@ -45,6 +45,20 @@ rounded(a-w*.36,b-h*.03,w*.12,h*.1,.02*w,'#d7e8ef');rounded(a+w*.36,b-h*.03,w*.1
 rounded(a,b+h*.49,w*.58,h*.07,.03*w,'#111');
 }
 function text(s,a,b,z,col){x.fillStyle=col||'#3a1f0b';x.font='bold '+z+'px sans-serif';x.textAlign='center';x.direction='rtl';x.fillText(s,a,b)}
+
+function drawRoadside(){
+ x.fillStyle='#b8a98e';x.fillRect(0,0,L-8,H);x.fillRect(L+R+8,0,W-L-R-8,H);
+ x.fillStyle='#ded4c2';x.fillRect(L-20,0,12,H);x.fillRect(L+R+8,0,12,H);
+ for(let y=-(road%72);y<H;y+=72){x.fillStyle='#f3c21b';x.fillRect(L-8,y,8,36);x.fillRect(L+R,y,8,36);x.fillStyle='#242424';x.fillRect(L-8,y+36,8,36);x.fillRect(L+R,y+36,8,36)}
+ for(let side=0;side<2;side++){const edge=side?L+R+38:L-38;for(let j=0;j<5;j++){const yy=((j*190-road*.34)%(H+240)+H+240)%(H+240)-120;const bw=Math.max(25,Math.min(62,L*.24)),bh=68+(j%3)*23;x.fillStyle=['#c9ad86','#d9c5a4','#b99b78'][j%3];x.fillRect(edge-bw/2,yy,bw,bh);x.fillStyle='#718b91';for(let wy=yy+12;wy<yy+bh-8;wy+=21)for(let wx=edge-bw*.28;wx<edge+bw*.28;wx+=17)x.fillRect(wx,wy,7,10)}}
+ for(let j=0;j<4;j++){const yy=((j*250-road*.7)%(H+280)+H+280)%(H+280)-140;[L-27,L+R+27].forEach(xx=>{x.strokeStyle='#4a4a4a';x.lineWidth=3;x.beginPath();x.moveTo(xx,yy+66);x.lineTo(xx,yy);x.lineTo(xx+(xx<L?-13:13),yy);x.stroke();x.fillStyle='#ffe7ad';x.beginPath();x.arc(xx+(xx<L?-13:13),yy,5,0,7);x.fill()})}
+}
+function drawLocationSigns(){
+ const y=154,sw=Math.max(78,Math.min(R*.43,178)),sh=56,gap=7;
+ const panels=[['محافظة '+trip[at].c,trip[at].n],['المنطقة التالية',trip[Math.min(at+1,trip.length-1)].n]];
+ panels.forEach((p,i)=>{const cx=L+R/2+(i===0?-(sw/2+gap/2):(sw/2+gap/2));x.fillStyle='#064d32';x.fillRect(cx-sw/2,y,sw,sh);x.strokeStyle='#f5e8c5';x.lineWidth=3;x.strokeRect(cx-sw/2,y,sw,sh);x.fillStyle='#fff';x.textAlign='center';x.direction='rtl';x.font='bold '+Math.max(9,Math.min(14,R*.034))+'px sans-serif';x.fillText(p[0],cx,y+21);x.font='bold '+Math.max(11,Math.min(17,R*.041))+'px sans-serif';x.fillText(p[1],cx,y+44)});
+ x.fillStyle='#555';x.fillRect(L+R*.08,y+sh,R*.84,5);
+}
 function loop(now){const d=Math.min((now-last)/1000,.05)||0;last=now;
 const v=H*(.35+Math.min(t,90)*.004);
 if(state==='play'){t+=d;road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
@@ -59,9 +73,9 @@ if(state==='play'){t+=d;road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14
 if(vol){vol.gain.value=state==='play'&&!mute?.05:0;hum.frequency.value=70+Math.min(t,90)*.6}
 x.fillStyle='#e8c47a';x.fillRect(0,0,W,H);
 x.fillStyle='#4a4a52';x.fillRect(L,0,R,H);
-x.fillStyle='#ce1126';x.fillRect(L-8,0,8,H);x.fillRect(L+R,0,8,H);
+x.fillStyle='#ce1126';x.fillRect(L-8,0,8,H);x.fillRect(L+R,0,8,H);drawRoadside();
 x.fillStyle='#fff';for(let l=1;l<3;l++)for(let y=road%80-80;y<H;y+=80)x.fillRect(L+R*l/3-3,y,6,40);
-for(let y=road%190-190;y<H+60;y+=190){text('🌴',L/2,y,Math.max(30,L*.8));text('🌴',W-L/2,y+95,Math.max(30,L*.8))}
+for(let y=road%190-190;y<H+60;y+=190){text('🌴',L/2,y,Math.max(30,L*.8));text('🌴',W-L/2,y+95,Math.max(30,L*.8))}drawLocationSigns();
 items.forEach(i=>{if(i.date){x.fillStyle=i.gold?'#ff7a00':'#ffd23f';x.beginPath();x.arc(lx(i.l),i.y,R*.09,0,7);x.fill();text(i.gold?'50':'10',lx(i.l),i.y+6,R*.07)}else enemyCar(lx(i.l),i.y,i.col)});
 if(safe<=0||(safe*10|0)%2)playerCar(lx(px),H*.82);
 x.fillStyle='#fff';x.fillRect(0,0,W,76);x.fillStyle='#ce1126';x.fillRect(0,76,W,5);x.fillStyle='#111';x.fillRect(0,81,W,5);
