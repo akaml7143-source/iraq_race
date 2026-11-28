@@ -41,7 +41,15 @@ class _GameScreenState extends State<GameScreen> {
   late final WebViewController controller;
   late final FlutterTts tts;
   bool loading = true;
+  bool pageLoaded = false;
+  bool ttsInitialized = false;
   bool ttsReady = false;
+
+  void _finishLoadingWhenReady() {
+    if (mounted && pageLoaded && ttsInitialized && loading) {
+      setState(() => loading = false);
+    }
+  }
 
   Future<void> _configureTts() async {
     try {
@@ -74,6 +82,9 @@ class _GameScreenState extends State<GameScreen> {
       } catch (_) {
         ttsReady = false;
       }
+    } finally {
+      ttsInitialized = true;
+      _finishLoadingWhenReady();
     }
   }
 
@@ -107,7 +118,8 @@ class _GameScreenState extends State<GameScreen> {
       ..setBackgroundColor(const Color(0xFFE8C47A))
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
-          if (mounted) setState(() => loading = false);
+          pageLoaded = true;
+          _finishLoadingWhenReady();
         },
         onWebResourceError: (error) {
           if (mounted && error.isForMainFrame == true) {
