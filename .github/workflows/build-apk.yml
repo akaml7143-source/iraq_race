@@ -27,9 +27,10 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('assets/iraq-race.html', 'utf8');
-          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-          if (!match) throw new Error('Game script was not found');
-          new Function(match[1]);
+          const start = html.indexOf('<script>');
+          const end = html.indexOf('</script>', start);
+          if (start < 0 || end < 0) throw new Error('Game script was not found');
+          new Function(html.slice(start + 8, end));
           console.log('Game JavaScript syntax is valid');
           NODE
       - name: Get dependencies
