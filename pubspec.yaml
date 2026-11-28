@@ -1,7 +1,7 @@
 name: iraq_race
 description: لعبة سباق العراق
 publish_to: 'none'
-version: 1.2.1+19
+version: 1.2.2+20
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
