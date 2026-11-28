@@ -10,7 +10,7 @@ const trip=`ميسان:العمارة،علي الغربي،كميت،الميم
 النجف:النجف،الكوفة،الحيدرية،العباسية،الحرية،المناذرة،الحيرة،المشخاب،القادسية
 كربلاء:كربلاء،الحر،الحسينية،الهندية،الخيرات،الجدول الغربي،عين التمر
 السماوة:السماوة،الرميثة،المجد،الهلال،النجمي،الوركاء،السوير،الخضر،السلمان،بصية`.split('\n').flatMap(r=>{const[c,a]=r.split(':');return a.split('،').map(n=>({c,n}))});
-let at=0,leg=0,mute=false,ac,hum,vol,gasHeld=false,brakeHeld=false,nitroHeld=false,paused=false,speedKmh=72,fuel=98,lastAnnounced=-1,toast='',toastUntil=0;
+let at=0,leg=0,mute=false,ac,hum,vol,gasHeld=false,brakeHeld=false,nitroHeld=false,paused=false,speedKmh=72,fuel=98,lastAnnounced=-1,toast='',toastUntil=0,overspeedLast=0;
 let base=0;try{at=+localStorage.at||0;base=+localStorage.base||0}catch(e){}if(!trip[at])at=0;
 const stages=[...new Set(trip.map(p=>p.c))];
 function save(){try{localStorage.at=at;localStorage.base=base}catch(e){}}
@@ -27,7 +27,7 @@ function pressStart(e){audio();const r=c.getBoundingClientRect(),cx=e.clientX-r.
  if(cy<75&&cx>W-90){paused=!paused;return}
  if(cy<75&&cx<90){mute=!mute;return}
  if(state!=='play'){if(Date.now()-over>900)start();return}
- if(cy>H*.68){if(cx<W*.28)lane=Math.max(0,lane-1);else if(cx>W*.72&&cy>H*.82){brakeHeld=true;gasHeld=false}else if(cx>W*.72){gasHeld=true;brakeHeld=false}else if(cx<W*.48)nitroHeld=true;return}
+ if(cy>H*.68){if(cx<W*.22)lane=Math.max(0,lane-1);else if(cx>=W*.22&&cx<W*.40)lane=Math.min(2,lane+1);else if(cx>=W*.40&&cx<W*.59)nitroHeld=true;else if(cx>=W*.59&&cx<W*.79){brakeHeld=true;gasHeld=false}else{gasHeld=true;brakeHeld=false}return}
  lane=Math.max(0,Math.min(2,lane+(cx<W/2?-1:1)));
 }
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pressStart(e)});
@@ -40,12 +40,12 @@ function rounded(a,b,w,h,r,col){x.fillStyle=col;x.beginPath();x.roundRect(a-w/2,
 function enemyCar(a,b,col){const w=R/5,h=w*1.7;[-1,1].forEach(s=>[-1,1].forEach(v=>rounded(a+s*w*.52,b+v*h*.3,w*.2,h*.22,.05*w,'#171717')));rounded(a,b,w,h,.18*w,col);rounded(a,b-h*.17,w*.72,h*.22,.12*w,'#bfe9ff');rounded(a,b-h*.24,w*.55,h*.08,.04*w,'#dceef7');rounded(a,b+h*.39,w*.72,h*.09,.04*w,'#222');rounded(a-w*.3,b+h*.34,w*.18,h*.09,.03*w,'#ff3333');rounded(a+w*.3,b+h*.34,w*.18,h*.09,.03*w,'#ff3333')}
 function playerCar(a,b){const w=R/5,h=w*1.7;
 [-1,1].forEach(q=>[-1,1].forEach(v=>rounded(a+q*w*.52,b+v*h*.29,w*.2,h*.23,.05*w,'#101010')));
-rounded(a,b,w*.98,h*.98,.2*w,'#006b2f');
+rounded(a,b,w*.98,h*.98,.2*w,'#65121e');
 rounded(a,b-h*.17,w*.76,h*.35,.16*w,'#071b25');
 rounded(a,b-h*.15,w*.66,h*.25,.12*w,'#183746');
 x.fillStyle='#080808';x.beginPath();x.moveTo(a-w*.48,b-h*.37);x.lineTo(a-w*.4,b-h*.48);x.lineTo(a+w*.4,b-h*.48);x.lineTo(a+w*.48,b-h*.37);x.closePath();x.fill();
 rounded(a,b-h*.43,w*.9,h*.07,.03*w,'#111');
-rounded(a,b+h*.16,w*.9,h*.38,.12*w,'#00a83f');
+rounded(a,b+h*.16,w*.9,h*.38,.12*w,'#d51f2b');
 x.fillStyle='#080808';x.fillRect(a-w*.075,b-h*.48,w*.15,h*.94);
 x.fillRect(a-w*.34,b-h*.48,w*.07,h*.94);x.fillRect(a+w*.27,b-h*.48,w*.07,h*.94);
 rounded(a,b+h*.31,w*.78,h*.09,.03*w,'#171717');
@@ -74,6 +74,7 @@ function loop(now){const d=Math.min((now-last)/1000,.05)||0;last=now;
 const v=H*(.20+speedKmh/210);
 if(state==='play'&&!paused){t+=d;
  speedKmh=Math.max(35,Math.min(nitroHeld?235:190,speedKmh+(gasHeld?92:0)*d-(brakeHeld?145:10)*d));
+ if(speedKmh>=150&&Date.now()-overspeedLast>10000){speak('خفف شوية، انتبه للطريق');overspeedLast=Date.now();}
  if(nitroHeld&&fuel>0){speedKmh=Math.min(235,speedKmh+65*d);fuel=Math.max(0,fuel-4*d)}else fuel=Math.max(0,fuel-.012*d*(speedKmh/100));
  road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
  if(spawn<=0){spawn=Math.max(.5,.9-t*.003);const date=Math.random()<.65,gold=date&&Math.random()<.15;items.push({l:Math.random()*3|0,y:-80,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}
