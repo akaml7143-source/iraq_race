@@ -12,6 +12,12 @@
 #overlayUi button.action{border:1px solid #f2dfb3;border-radius:12px;background:linear-gradient(#f3c957,#b37d18);color:#17120a;padding:10px 18px;font-weight:900;margin-top:8px}
 #overlayUi button.secondary{border:1px solid #6f8798;border-radius:10px;background:#243748;color:#fff;padding:9px 14px}
 #overlayUi .sub{color:#e6d7ad;font-size:13px;margin:4px 0 12px}
+
+#routePanel{top:8%;display:none;max-height:84vh;overflow:auto;text-align:right}
+#routePanel .routeStop{padding:8px 10px;margin:5px 0;border-radius:9px;background:#263746;border-right:4px solid #8596a4;font-size:14px}
+#routePanel .routeStop.done{background:#163c2d;border-right-color:#45b77a;color:#d9ffe7}
+#routePanel .routeStop.current{background:#6a4d12;border-right-color:#ffd45d;color:#fff2c9;font-weight:900}
+#routePanel .routeIntro{color:#e8d5a4;font-size:13px;line-height:1.8;text-align:center}
 </style></head><body><canvas id="c"></canvas>
 <div id="overlayUi">
  <button id="settingsButton">⚙ الإعدادات</button>
@@ -31,6 +37,13 @@
   <p class="sub">يمكنك تخفيض الصوت وتحديد سرعة اللعبة من هنا في أي وقت</p>
   <button id="saveSettingsButton" class="action">حفظ الإعدادات</button>
   <button id="closeSettingsButton" class="secondary">إغلاق</button>
+ </section>
+ <section id="routePanel">
+  <h3>خريطة الطريق والمحطات</h3>
+  <p class="routeIntro">العمارة ← كميت ← علي الغربي ← شيخ سعد ← الكوت ← بغداد وقطاعاتها البلدية الأربعة عشر</p>
+  <p id="routeProgressLabel" class="sub">المحطة 1</p>
+  <div id="routeItems"></div>
+  <button id="closeRoutePanelButton" class="secondary">إغلاق الخريطة</button>
  </section>
 </div>
 <script>
@@ -95,6 +108,22 @@ speedSlider.addEventListener('input',()=>{speedLimit=Number(speedSlider.value);s
 voiceCheckbox.addEventListener('change',()=>{voiceEnabled=voiceCheckbox.checked;if(!voiceEnabled)stopSpeech();try{localStorage.iraqVoiceEnabled=voiceEnabled}catch(e){}});
 document.getElementById('saveSettingsButton').addEventListener('click',()=>{playerName=(settingsName.value.trim()||'سائق العراق').slice(0,18);try{localStorage.iraqPlayerName=playerName;localStorage.iraqSoundVolume=masterVolume;localStorage.iraqSpeedLimit=speedLimit;localStorage.iraqVoiceEnabled=voiceEnabled}catch(e){}welcomeTitle.textContent='مرحباً '+playerName+' في سباق العراق';settingsPanel.style.display='none';lastOverlayState=''});
 document.getElementById('startGameButton').addEventListener('click',()=>{playerName=(playerNameInput.value.trim()||playerName||'سائق العراق').slice(0,18);try{localStorage.iraqPlayerName=playerName}catch(e){}start();lastOverlayState='';syncOverlay()});
+const routePanel=document.getElementById('routePanel'),routeItems=document.getElementById('routeItems'),routeProgressLabel=document.getElementById('routeProgressLabel');
+function refreshRoutePanel(){
+ routeProgressLabel.textContent='المحطة '+(at+1)+' من '+trip.length+' • المحافظة '+(trip[at]?.c||'اكتمل المسار');
+ routeItems.textContent='';
+ trip.forEach((p,i)=>{
+  const item=document.createElement('div');item.className='routeStop'+(i<at?' done':i===at?' current':'');
+  let label=(i+1)+'. '+p.n+(p.c==='بغداد'?' — '+p.sector:' — '+p.c);
+  if(i<at)label+=' ✓ تم';else if(i===at)label+=' ◀ موقعك الحالي';
+  item.textContent=label;routeItems.appendChild(item);
+ });
+}
+function toggleRoutePanel(){
+ if(routePanel.style.display==='block'){routePanel.style.display='none';return}
+ refreshRoutePanel();routePanel.style.display='block';
+}
+document.getElementById('closeRoutePanelButton').addEventListener('click',()=>routePanel.style.display='none');
 function save(){try{localStorage.at=at;localStorage.base=base}catch(e){}}
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();hum=ac.createOscillator();vol=ac.createGain();hum.type='sawtooth';hum.frequency.value=95;vol.gain.value=.0001;hum.connect(vol).connect(ac.destination);hum.start()}if(ac.state==='suspended')ac.resume()}
 function beep(notes,type){if(!ac||mute||masterVolume<=0)return;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+i*.11;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.2*masterVolume,n);g.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.2)})}
@@ -113,12 +142,14 @@ function announceLocation(isArrival=false){
  try{localStorage.iraqPassportPlaces=JSON.stringify([...visitedPlaces]);localStorage.iraqPassportProvinces=JSON.stringify([...visitedProvinces])}catch(e){}
  const sector=p.c==='بغداد'?'، القطاع '+p.sector:'، '+p.c;
  toast=isArrival?('أحسنت يا '+playerName+'! وصلت '+p.n+sector):('انطلقنا من '+p.n+sector);
- if(visitedProvinces.size>=7)toast='أحسنت يا '+playerName+'! أكملت المحافظات العراقية السبع';
+ if(routePanel.style.display==='block')refreshRoutePanel();
  toastUntil=Date.now()+5200;speak(toast)
 }
 function pressStart(e){
  audio();e.preventDefault();
  const r=c.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+ // Tapping the round mini-map opens the ordered route itinerary.
+ if(cx<W*.18&&cy>H*.28&&cy<H*.57){toggleRoutePanel();return}
  // Pause and sound buttons sit on the left edge, matching the reference cockpit.
  if(cx<W*.115&&cy<H*.225){paused=!paused;gasHeld=brakeHeld=nitroHeld=false;return}
  if(cx<W*.105&&cy>=H*.225&&cy<H*.31){mute=!mute;if(mute)stopSpeech();return}
