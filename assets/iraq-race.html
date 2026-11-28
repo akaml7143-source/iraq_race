@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>سباق العراق</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8c47a;touch-action:none}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H,L,R;
+function size(){W=c.width=innerWidth;H=c.height=innerHeight;R=Math.min(W*.76,420);L=(W-R)/2}size();onresize=size;
+const trip=`ميسان:العمارة،علي الغربي،كميت،الميمونة،السلام،المجر الكبير،قلعة صالح،العزير،الكحلاء،المشرح
+الكوت:الكوت،شيخ سعد،النعمانية،الأحرار،الحي،الموفقية،بدرة،جصان،العزيزية،الزبيدية،الصويرة
+الحلة:الحلة،المحاويل،المسيب،الإسكندرية،أبي غرق،الكفل،الهاشمية،القاسم،المدحتية،الشوملي
+بغداد:الرصافة،الكرخ،الأعظمية،الكاظمية،مدينة الصدر،المدائن،التاجي،الطارمية،أبو غريب،المحمودية،اليوسفية
+النجف:النجف،الكوفة،الحيدرية،العباسية،الحرية،المناذرة،الحيرة،المشخاب،القادسية
+كربلاء:كربلاء،الحر،الحسينية،الهندية،الخيرات،الجدول الغربي،عين التمر
+السماوة:السماوة،الرميثة،المجد،الهلال،النجمي،الوركاء،السوير،الخضر،السلمان،بصية`.split('\n').flatMap(r=>{const[c,a]=r.split(':');return a.split('،').map(n=>({c,n}))});
+let at=0,leg=0,mute=false,ac,hum,vol;
+let base=0;try{at=+localStorage.at||0;base=+localStorage.base||0}catch(e){}if(!trip[at])at=0;
+const stages=[...new Set(trip.map(p=>p.c))];
+function save(){try{localStorage.at=at;localStorage.base=base}catch(e){}}
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();hum=ac.createOscillator();vol=ac.createGain();hum.type='triangle';hum.frequency.value=70;vol.gain.value=0;hum.connect(vol).connect(ac.destination);hum.start()}ac.resume()}
+function beep(notes,type){if(!ac||mute)return;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+i*.11;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.2)})}
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+let state='start',lane=1,px=1,items=[],score=0,lives=3,t=0,spawn=0,road=0,safe=0,last=0,best=0,over=0;
+try{best=+localStorage.best||0}catch(e){}
+const lx=l=>L+R*(l+.5)/3;
+function start(){while(at&&trip[at-1].c===trip[at].c)at--;if(state==='win'){at=0;base=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5}
+function press(cx,cy){audio();if(cy>86&&cy<134&&cx<70){mute=!mute;return}if(state!=='play'){if(Date.now()-over>900)start();return}lane=Math.max(0,Math.min(2,lane+(cx<W/2?-1:1)))}
+addEventListener('pointerdown',e=>press(e.clientX,e.clientY));
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')press(0);if(e.key==='ArrowRight')press(W)});
+function box(a,b,w,h,col){x.fillStyle=col;x.fillRect(a-w/2,b-h/2,w,h)}
+function car(a,b,col){const w=R/5,h=w*1.7;[-1,1].forEach(s=>[-1,1].forEach(v=>box(a+s*w*.52,b+v*h*.3,w*.2,h*.22,'#222')));box(a,b,w,h,col);box(a,b-h*.17,w*.74,h*.2,'#bfe9ff');box(a,b-h*.17,w*.74,h*.2,'#bfe9ff');box(a,b-h*.17,w*.74,h*.2,'#bfe9ff');box(a,b-h*.17,w*.74,h*.2,'#bfe9ff');box(a,b-h*.24,w*.74,h*.14,'#bfe9ff')}
+function text(s,a,b,z,col){x.fillStyle=col||'#3a1f0b';x.font='bold '+z+'px sans-serif';x.textAlign='center';x.direction='rtl';x.fillText(s,a,b)}
+function loop(now){const d=Math.min((now-last)/1000,.05)||0;last=now;
+const v=H*(.35+Math.min(t,90)*.004);
+if(state==='play'){t+=d;road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
+ if(spawn<=0){spawn=Math.max(.5,.9-t*.003);const date=Math.random()<.65,gold=date&&Math.random()<.15;items.push({l:Math.random()*3|0,y:-80,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}
+ const py=H*.82;
+ items.forEach(i=>{i.y+=v*d;if(!i.done&&Math.abs(i.y-py)<R*.28&&Math.abs(i.l-px)<.6){
+  if(i.date){i.done=i.gone=true;score+=i.gold?50:10;beep([880,1320])}else if(safe<=0){i.done=true;safe=1.5;beep([160,110,70],'sawtooth');if(--lives<=0){state='over';over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}}}}});
+ items=items.filter(i=>!i.gone&&i.y<H+100);
+ leg+=d;const city=trip[at].c;if(state==='play'&&leg>=300/trip.filter(p=>p.c===city).length-.001){leg=0;
+ if(at<trip.length-1&&trip[at+1].c===city){at++;beep([660])}else{score+=500;base=score;over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}
+ if(at<trip.length-1){at++;state='next'}else state='win';save();beep([523,659,784,1047,784,1047])}}}
+if(vol){vol.gain.value=state==='play'&&!mute?.05:0;hum.frequency.value=70+Math.min(t,90)*.6}
+x.fillStyle='#e8c47a';x.fillRect(0,0,W,H);
+x.fillStyle='#4a4a52';x.fillRect(L,0,R,H);
+x.fillStyle='#ce1126';x.fillRect(L-8,0,8,H);x.fillRect(L+R,0,8,H);
+x.fillStyle='#fff';for(let l=1;l<3;l++)for(let y=road%80-80;y<H;y+=80)x.fillRect(L+R*l/3-3,y,6,40);
+for(let y=road%190-190;y<H+60;y+=190){text('🌴',L/2,y,Math.max(30,L*.8));text('🌴',W-L/2,y+95,Math.max(30,L*.8))}
+items.forEach(i=>{if(i.date){x.fillStyle=i.gold?'#ff7a00':'#ffd23f';x.beginPath();x.arc(lx(i.l),i.y,R*.09,0,7);x.fill();text(i.gold?'50':'10',lx(i.l),i.y+6,R*.07)}else car(lx(i.l),i.y,i.col)});
+if(safe<=0||(safe*10|0)%2)car(lx(px),H*.82,'#007a3d');
+x.fillStyle='#fff';x.fillRect(0,0,W,76);x.fillStyle='#ce1126';x.fillRect(0,76,W,5);x.fillStyle='#111';x.fillRect(0,81,W,5);
+text('النقاط: '+score,W*.82,48,18);if(state==='play'){const n=trip.filter(p=>p.c===trip[at].c),k=at-trip.indexOf(n[0]),left=Math.max(0,Math.ceil(300-k*300/n.length-leg));text(Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),W-45,118,20)}
+text(trip[at].c,W/2,34,22,'#007a3d');text(trip[at].n,W/2,62,17);text('❤️ '+Math.max(lives,0),W*.18,48,16);
+text(mute?'🔇':'🔊',34,118,28);
+if(state!=='play'){const y=H*.28;x.fillStyle='#fff';x.fillRect(W*.06,y,W*.88,250);
+ text(state==='start'?'سباق العراق':state==='win'?'وصلت السماوة!':state==='next'?'أكملت المرحلة!':'عاشت إيدك!',W/2,y+55,32,'#ce1126');
+ text(state==='start'?'المرحلة '+(stages.indexOf(trip[at].c)+1)+' من 7: '+trip[at].c:state==='next'?'التالية: '+trip[at].c+' (+500)':'نقاطك: '+score,W/2,y+105,17);
+ text('المس اليمين أو اليسار للتحرك',W/2,y+140,16);text('أفضل نتيجة: '+best,W/2,y+175,16);text('المس للعب',W/2,y+220,24,'#007a3d')}
+requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
