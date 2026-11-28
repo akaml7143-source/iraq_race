@@ -27,7 +27,8 @@ let state='start',lane=1,px=1,items=[],score=0,lives=3,t=0,spawn=0,road=0,safe=0
 try{best=+localStorage.best||0}catch(e){}
 const lx=l=>L+R*(l+.5)/3;
 function start(){if(state==='win'){at=0;base=0;score=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=60;fuel=98;paused=false;gasHeld=brakeHeld=nitroHeld=false;cameraFollow=0;announceLocation()}
-function speak(msg){try{if(mute||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.88;u.pitch=1;u.volume=.95;speechSynthesis.speak(u)}catch(e){}}
+function speak(msg){try{if(mute)return;if(window.NativeTts&&typeof window.NativeTts.postMessage==='function'){window.NativeTts.postMessage(msg);return}if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.88;u.pitch=1;u.volume=.95;speechSynthesis.speak(u)}catch(e){}}
+function stopSpeech(){try{if(window.NativeTts&&typeof window.NativeTts.postMessage==='function')window.NativeTts.postMessage('__STOP__');if('speechSynthesis'in window)speechSynthesis.cancel()}catch(e){}}
 function announceLocation(){
  const p=trip[at];if(!p||lastAnnounced===at)return;lastAnnounced=at;
  const newPlace=!visitedPlaces.has(p.n),newProvince=!visitedProvinces.has(p.c);
@@ -40,9 +41,9 @@ function announceLocation(){
 }
 function pressStart(e){audio();const r=c.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
  if(cy<75&&cx>W-90){paused=!paused;return}
- if(cy<75&&cx<90){mute=!mute;if(mute&&'speechSynthesis'in window)speechSynthesis.cancel();return}
+ if(cy<75&&cx<90){mute=!mute;if(mute)stopSpeech();return}
  if(state!=='play'){if(Date.now()-over>900)start();return}
- if(cy>H*.68){if(cx<W*.22)lane=Math.max(0,lane-1);else if(cx>=W*.22&&cx<W*.40)lane=Math.min(2,lane+1);else if(cx>=W*.40&&cx<W*.59)nitroHeld=true;else if(cx>=W*.59&&cx<W*.79){brakeHeld=true;gasHeld=false}else{gasHeld=true;brakeHeld=false}return}
+ if(cy>H*.68){if(cx<W*.22)lane=Math.max(0,lane-1);else if(cx>=W*.22&&cx<W*.40)lane=Math.min(2,lane+1);else if(cx>=W*.40&&cx<W*.59)nitroHeld=true;else if(cx>=W*.59&&cx<W*.79){brakeHeld=true;gasHeld=false;beep([310,210])}else{gasHeld=true;brakeHeld=false}return}
  lane=Math.max(0,Math.min(2,lane+(cx<W/2?-1:1)));
 }
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pressStart(e)});
@@ -126,7 +127,7 @@ function drawCar3D(cx,cz,body,isPlayer){
 }
 function drawWorld3D(){
  gl.viewport(0,0,world.width,world.height);gl.clearColor(.68,.55,.43,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- cameraFollow+=(px-1-cameraFollow)*.12;const camX=cameraFollow*.42,proj=perspective(1.02,W/H,.1,180),view=lookAt([camX,7.2,13.5],[camX*.2,0,-23],[0,1,0]);vp=matMul(proj,view);
+ cameraFollow+=(px-1-cameraFollow)*Math.min(1,d*4.5);const camX=cameraFollow*.42,proj=perspective(1.02,W/H,.1,180),view=lookAt([camX,7.2,13.5],[camX*.2,0,-23],[0,1,0]);vp=matMul(proj,view);
  drawBox3D(0,17,-105,13,9,.3,'#edb77f');
  drawBox3D(0,-.45,-43,12,.5,115,'#383c43');
  drawBox3D(-6.25,-.25,-43,1,.5,115,'#b9b3a7');drawBox3D(6.25,-.25,-43,1,.5,115,'#b9b3a7');
@@ -135,7 +136,7 @@ function drawWorld3D(){
  for(let z=-105+roadShift;z<12;z+=9){drawBox3D(-1.85,-.16,z,.12,.04,3.7,'#e8e5d9');drawBox3D(1.85,-.16,z,.12,.04,3.7,'#e8e5d9')}
  for(const side of [-1,1]){
   drawBox3D(side*6.7,.35,-43,.42,.8,115,'#24292e');
-  for(let j=0;j<12;j++){
+  for(let j=0;j<8;j++){
    const z=((road*.72+j*13.5)%145)-125,bw=3.3+(j%3)*.6,bh=5+(j%4)*1.5,bx=side*(9.3+(j%2)*2.3);
    drawBox3D(bx,bh/2,z,bw,bh,6.8,['#958779','#b7a58e','#817e7b','#c1ad91'][j%4]);
    drawBox3D(bx-side*(bw/2+.04),bh*.53,z,.06,bh*.43,1.05,'#536b76');
@@ -155,8 +156,8 @@ if(state==='play'&&!paused){t+=d;
  const targetSpeed=brakeHeld?34:(nitroHeld&&fuel>0?165:(gasHeld?132:62));
  const response=brakeHeld?4.2:(gasHeld?1.35:(nitroHeld?1.55:.62));
  speedKmh+=(targetSpeed-speedKmh)*Math.min(1,d*response);
- if(speedKmh>=120&&Date.now()-overspeedLast>14000){toast='خفف شوية، لا تمشي سريع';toastUntil=Date.now()+4200;speak('خفف شوية، لا تمشي سريع، انتبه للطريق');beep([760,520]);overspeedLast=Date.now();}
- if(speedKmh<100)overspeedLast=0;
+ if(speedKmh>=110&&Date.now()-overspeedLast>14000){toast='خفف شوية، لا تمشي سريع';toastUntil=Date.now()+4200;speak('خفف شوية، لا تمشي سريع، انتبه للطريق');beep([760,520]);overspeedLast=Date.now();}
+ if(speedKmh<95)overspeedLast=0;
  if(nitroHeld&&fuel>0)fuel=Math.max(0,fuel-8*d);else fuel=Math.max(0,fuel-.004*d);
  road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
  if(spawn<=0){spawn=Math.max(.72,1.25-t*.002);const date=Math.random()<.52,gold=date&&Math.random()<.12;items.push({l:Math.random()*3|0,z:-92,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}

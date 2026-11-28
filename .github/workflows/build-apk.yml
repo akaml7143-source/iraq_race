@@ -22,6 +22,25 @@ jobs:
         run: rm -f test/widget_test.dart
       - name: Set app display name
         run: sed -i 's/android:label="iraq_race"/android:label="سباق العراق"/' android/app/src/main/AndroidManifest.xml
+      - name: Configure Android text-to-speech visibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          content = manifest.read_text()
+          if '<queries>' not in content:
+              marker = '    <application'
+              if marker not in content:
+                  raise SystemExit('Android application manifest tag not found')
+              queries = '''    <queries>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+              </queries>
+          '''
+              content = content.replace(marker, queries + marker, 1)
+              manifest.write_text(content)
+          PY
       - name: Validate game JavaScript
         run: |
           node - <<'NODE'

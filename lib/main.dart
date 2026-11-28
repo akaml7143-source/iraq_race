@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -36,12 +39,70 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   late final WebViewController controller;
+  late final FlutterTts tts;
   bool loading = true;
+  bool ttsReady = false;
+
+  Future<void> _configureTts() async {
+    try {
+      final dynamic languages = await tts.getLanguages;
+      var arabicLocale = 'ar';
+      if (languages is List) {
+        for (final language in languages) {
+          final candidate = language.toString();
+          if (candidate.toLowerCase().startsWith('ar-iq')) {
+            arabicLocale = candidate;
+            break;
+          }
+          if (candidate.toLowerCase().startsWith('ar-')) {
+            arabicLocale = candidate;
+          }
+        }
+      }
+      await tts.setLanguage(arabicLocale);
+      await tts.setSpeechRate(0.46);
+      await tts.setPitch(1.0);
+      await tts.setVolume(1.0);
+      await tts.setQueueMode(0);
+      ttsReady = true;
+    } catch (_) {
+      try {
+        await tts.setLanguage('ar');
+        await tts.setSpeechRate(0.46);
+        await tts.setVolume(1.0);
+        ttsReady = true;
+      } catch (_) {
+        ttsReady = false;
+      }
+    }
+  }
+
+  Future<void> _handleNativeTts(String message) async {
+    if (message == '__STOP__') {
+      await tts.stop();
+      return;
+    }
+    if (!ttsReady || message.trim().isEmpty) return;
+    try {
+      await tts.stop();
+      await tts.speak(message);
+    } catch (_) {
+      // Voice availability depends on the Arabic speech engine installed on Android.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    tts = FlutterTts();
+    unawaited(_configureTts());
     controller = WebViewController()
+      ..addJavaScriptChannel(
+        'NativeTts',
+        onMessageReceived: (message) {
+          unawaited(_handleNativeTts(message.message));
+        },
+      )
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFE8C47A))
       ..setNavigationDelegate(NavigationDelegate(
@@ -55,6 +116,12 @@ class _GameScreenState extends State<GameScreen> {
         },
       ))
       ..loadFlutterAsset('assets/iraq-race.html');
+  }
+
+  @override
+  void dispose() {
+    unawaited(tts.stop());
+    super.dispose();
   }
 
   @override
