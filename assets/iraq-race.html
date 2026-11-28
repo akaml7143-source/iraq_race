@@ -26,7 +26,7 @@ document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspe
 let state='start',lane=1,px=1,items=[],score=0,lives=3,t=0,spawn=0,road=0,safe=0,last=0,best=0,over=0;
 try{best=+localStorage.best||0}catch(e){}
 const lx=l=>L+R*(l+.5)/3;
-function start(){if(state==='win'){at=0;base=0;score=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=60;fuel=98;paused=false;gasHeld=brakeHeld=nitroHeld=false;cameraFollow=0;lastAnnounced=at-1;announceLocation()}
+function start(){if(state==='win'){at=0;base=0;score=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=60;fuel=98;paused=false;gasHeld=brakeHeld=nitroHeld=false;cameraFollow=0;announceLocation()}
 function speak(msg){try{if(mute||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.88;u.pitch=1;u.volume=.95;speechSynthesis.speak(u)}catch(e){}}
 function announceLocation(){
  const p=trip[at];if(!p||lastAnnounced===at)return;lastAnnounced=at;
@@ -40,7 +40,7 @@ function announceLocation(){
 }
 function pressStart(e){audio();const r=c.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
  if(cy<75&&cx>W-90){paused=!paused;return}
- if(cy<75&&cx<90){mute=!mute;return}
+ if(cy<75&&cx<90){mute=!mute;if(mute&&'speechSynthesis'in window)speechSynthesis.cancel();return}
  if(state!=='play'){if(Date.now()-over>900)start();return}
  if(cy>H*.68){if(cx<W*.22)lane=Math.max(0,lane-1);else if(cx>=W*.22&&cx<W*.40)lane=Math.min(2,lane+1);else if(cx>=W*.40&&cx<W*.59)nitroHeld=true;else if(cx>=W*.59&&cx<W*.79){brakeHeld=true;gasHeld=false}else{gasHeld=true;brakeHeld=false}return}
  lane=Math.max(0,Math.min(2,lane+(cx<W/2?-1:1)));
