@@ -6,7 +6,7 @@ const world=document.createElement('canvas');world.id='world';document.body.inse
 const gl=world.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
 let W,H,L,R;
 function size(){W=c.width=innerWidth;H=c.height=innerHeight;world.width=W;world.height=H;R=Math.min(W*.76,420);L=(W-R)/2;if(gl)gl.viewport(0,0,W,H)}size();onresize=size;
-if(!gl){x.fillStyle='#111';x.fillRect(0,0,innerWidth,innerHeight);x.fillStyle='#fff';x.font='20px sans-serif';x.fillText('هذا الجهاز لا يدعم WebGL ثلاثي الأبعاد',20,50)}
+if(!gl){x.fillStyle='#111';x.fillRect(0,0,innerWidth,innerHeight);x.fillStyle='#fff';x.font='20px sans-serif';x.fillText('هذا الجهاز لا يدعم WebGL ثلاثي الأبعاد',20,50);throw new Error('WebGL is required for 3D mode')}
 const trip=`ميسان:العمارة،علي الغربي،كميت،الميمونة،السلام،المجر الكبير،قلعة صالح،العزير،الكحلاء،المشرح
 واسط:الكوت،شيخ سعد،النعمانية،الأحرار،الحي،الموفقية،بدرة،جصان،العزيزية،الزبيدية،الصويرة
 بابل:الحلة،المحاويل،المسيب،الإسكندرية،أبي غرق،الكفل،الهاشمية،القاسم،المدحتية،الشوملي
@@ -166,6 +166,7 @@ if(state==='play'&&!paused){t+=d;
  if(at<trip.length-1&&trip[at+1].c===city){at++;beep([660]);announceLocation()}else{score+=500;base=score;over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}
  if(at<trip.length-1){at++;state='next';announceLocation()}else state='win';save();beep([523,659,784,1047,784,1047])}}}
 if(vol){vol.gain.value=state==='play'&&!paused&&!mute?.035:0;hum.frequency.value=65+speedKmh*.9}
+x.clearRect(0,0,W,H);
 drawWorld3D();
 // Racing-game HUD
 x.fillStyle='rgba(10,14,22,.88)';x.fillRect(0,0,W,82);
