@@ -79,6 +79,13 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _handleNativeTts(String message) async {
+    if (message.startsWith('__VOLUME__:')) {
+      final level = double.tryParse(message.substring('__VOLUME__:'.length));
+      if (level != null) {
+        try { await tts.setVolume(level.clamp(0.0, 1.0)); } catch (_) {}
+      }
+      return;
+    }
     if (message == '__STOP__') {
       await tts.stop();
       return;

@@ -1,5 +1,38 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>سباق العراق</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8c47a;touch-action:none}canvas{display:block;position:absolute;inset:0;width:100%;height:100%}#world{z-index:0}#c{z-index:1;background:transparent}</style></head><body><canvas id="c"></canvas>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8c47a;touch-action:none}canvas{display:block;position:absolute;inset:0;width:100%;height:100%}#world{z-index:0}#c{z-index:1;background:transparent}
+#overlayUi{position:fixed;inset:0;z-index:10;pointer-events:none;font-family:system-ui,sans-serif;direction:rtl;color:#fff}
+#overlayUi button,#overlayUi input{font:inherit}
+#settingsButton{position:absolute;right:1.3%;top:12%;pointer-events:auto;border:1px solid #e5e8eb;border-radius:12px;padding:8px 12px;background:linear-gradient(#283847,#0b1520);color:#fff;font-weight:800;box-shadow:0 3px 12px #0008}
+#settingsPanel,#welcomePanel{pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);width:min(88vw,430px);box-sizing:border-box;border:2px solid #d6b469;border-radius:18px;background:linear-gradient(145deg,#182b3aee,#080e19f5);box-shadow:0 16px 45px #000a;padding:14px 18px;text-align:center}
+#welcomePanel{top:42%;display:none}
+#settingsPanel{top:18%;display:none;max-height:74vh;overflow:auto}
+#overlayUi .field{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:12px 0;text-align:right}
+#overlayUi input[type=text]{width:100%;box-sizing:border-box;border:1px solid #9ba7b2;border-radius:10px;padding:11px;background:#f6f7f7;color:#111;font-size:17px}
+#overlayUi input[type=range]{width:58%;accent-color:#e4ae32}
+#overlayUi button.action{border:1px solid #f2dfb3;border-radius:12px;background:linear-gradient(#f3c957,#b37d18);color:#17120a;padding:10px 18px;font-weight:900;margin-top:8px}
+#overlayUi button.secondary{border:1px solid #6f8798;border-radius:10px;background:#243748;color:#fff;padding:9px 14px}
+#overlayUi .sub{color:#e6d7ad;font-size:13px;margin:4px 0 12px}
+</style></head><body><canvas id="c"></canvas>
+<div id="overlayUi">
+ <button id="settingsButton">⚙ الإعدادات</button>
+ <section id="welcomePanel"><h2 id="welcomeTitle">مرحباً بك في سباق العراق</h2>
+  <p class="sub">اكتب اسم اللاعب حتى يظهر في التهنئة عند اجتياز المناطق</p>
+  <input id="playerNameInput" type="text" maxlength="18" placeholder="اسم اللاعب" autocomplete="nickname">
+  <button id="startGameButton" class="action">ابدأ السباق</button>
+ </section>
+ <section id="settingsPanel"><h3>إعدادات القيادة والصوت</h3>
+  <div class="field"><label for="settingsName">اسم اللاعب</label></div>
+  <input id="settingsName" type="text" maxlength="18" placeholder="اسم اللاعب">
+  <div class="field"><label for="volumeSlider">مستوى صوت اللعبة</label><strong id="volumeValue">70%</strong></div>
+  <input id="volumeSlider" type="range" min="0" max="100" step="5" value="70">
+  <div class="field"><label for="speedSlider">حد السرعة</label><strong id="speedValue">110 كم/س</strong></div>
+  <input id="speedSlider" type="range" min="60" max="160" step="5" value="110">
+  <div class="field"><label for="voiceEnabled">التنبيه الصوتي العربي</label><input id="voiceEnabled" type="checkbox" checked></div>
+  <p class="sub">يمكنك تخفيض الصوت وتحديد سرعة اللعبة من هنا في أي وقت</p>
+  <button id="saveSettingsButton" class="action">حفظ الإعدادات</button>
+  <button id="closeSettingsButton" class="secondary">إغلاق</button>
+ </section>
+</div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
 const world=document.createElement('canvas');world.id='world';document.body.insertBefore(world,c);
@@ -7,36 +40,80 @@ const gl=world.getContext('webgl',{antialias:true,alpha:false,powerPreference:'h
 let W,H,L,R;
 function size(){W=c.width=innerWidth;H=c.height=innerHeight;world.width=W;world.height=H;R=Math.min(W*.76,420);L=(W-R)/2;if(gl)gl.viewport(0,0,W,H)}size();onresize=size;
 if(!gl){x.fillStyle='#111';x.fillRect(0,0,innerWidth,innerHeight);x.fillStyle='#fff';x.font='20px sans-serif';x.fillText('هذا الجهاز لا يدعم WebGL ثلاثي الأبعاد',20,50);throw new Error('WebGL is required for 3D mode')}
-const trip=`ميسان:العمارة،علي الغربي،كميت،الميمونة،السلام،المجر الكبير،قلعة صالح،العزير،الكحلاء،المشرح
-واسط:الكوت،شيخ سعد،النعمانية،الأحرار،الحي،الموفقية،بدرة،جصان،العزيزية،الزبيدية،الصويرة
-بابل:الحلة،المحاويل،المسيب،الإسكندرية،أبي غرق،الكفل،الهاشمية،القاسم،المدحتية،الشوملي
-بغداد:الرصافة،الكرخ،الأعظمية،الكاظمية،مدينة الصدر،المدائن،التاجي،الطارمية،أبو غريب،المحمودية،اليوسفية
-النجف:النجف،الكوفة،الحيدرية،العباسية،الحرية،المناذرة،الحيرة،المشخاب،القادسية
-كربلاء:كربلاء،الحر،الحسينية،الهندية،الخيرات،الجدول الغربي،عين التمر
-المثنى:السماوة،الرميثة،المجد،الهلال،النجمي،الوركاء،السوير،الخضر،السلمان،بصية`.split('\n').flatMap(r=>{const[c,a]=r.split(':');return a.split('،').map(n=>({c,n}))});
+const trip=[];
+function addStops(c,sector,names){for(const n of names)trip.push({c,sector,n})}
+addStops('ميسان','محافظة ميسان',['العمارة','كميت','علي الغربي']);
+addStops('واسط','محافظة واسط',['شيخ سعد','الكوت']);
+const baghdadMunicipalities=[
+ ['الدورة',['الدورة','المهدية','حي الصحة','المعالف','أبو طيارة','الميكانيك','الشرطة']],
+ ['الكرادة',['الكرادة','الجادرية','العرصات','أبو نؤاس','كمب سارة']],
+ ['الرصافة',['الرصافة','باب الشرقي','باب المعظم','السنك','الشورجة','شارع الرشيد','البتاوين','الكفاح','الشيخ عمر','شارع السعدون','المستنصرية']],
+ ['الأعظمية',['الأعظمية','السفينة','سبع أبكار','راغبة خاتون','الصليخ','البساتين','كريعات']],
+ ['الشعب',['الشعب','البنوك','حي أور','بوب الشام']],
+ ['الصدر الأولى',['مدينة الصدر الأولى','جميلة','الحبيبية']],
+ ['الصدر الثانية',['مدينة الصدر الثانية','الداخل','الأورفلي']],
+ ['الغدير',['الغدير','زيونة','حي المثنى']],
+ ['بغداد الجديدة',['بغداد الجديدة','البلديات','الأمين','المشتل','العبيدي','الفضيلية']],
+ ['الكاظمية',['الكاظمية','النواب','العطيفية','الشالجية','التاجيات']],
+ ['الشعلة',['الشعلة','الحرية','الجوادين','الفلاحات']],
+ ['الكرخ',['الكرخ','الصالحية','العلاوي','الشواكة','شارع حيفا','الوشاش']],
+ ['المنصور',['المنصور','الحارثية','اليرموك','العامرية','الغزالية','حي الجامعة','العدل','الإسكان','الخضراء','القادسية']],
+ ['الرشيد',['الرشيد','السيدية','البياع','حي العامل','الرسالة','أبو دشير','التراث','سويب']]
+];
+for(const [sector,areas] of baghdadMunicipalities)addStops('بغداد','بلدية '+sector,areas);
+addStops('بغداد','أطراف محافظة بغداد',['أبو غريب','المحمودية','المدائن','النهروان','الطارمية','التاجي','سبع البور','الراشدية','جسر ديالى']);
+addStops('بابل','محافظة بابل',['الحلة','المحاويل','المسيب','الإسكندرية','أبي غرق','الكفل','الهاشمية','القاسم','المدحتية','الشوملي']);
+addStops('النجف','محافظة النجف',['النجف','الكوفة','الحيدرية','العباسية','الحرية','المناذرة','الحيرة','المشخاب']);
+addStops('كربلاء','محافظة كربلاء',['كربلاء','الحر','الحسينية','الهندية','الخيرات','الجدول الغربي','عين التمر']);
+addStops('المثنى','محافظة المثنى',['السماوة','الرميثة','المجد','الهلال','النجمي','الوركاء','السوير','الخضر','السلمان','بصية']);
+let routeVersion='iraq-route-2026-02';
+try{if(localStorage.iraqRouteVersion!==routeVersion){localStorage.at='0';localStorage.base='0';localStorage.iraqRouteVersion=routeVersion}}catch(e){}
 let at=0,leg=0,mute=false,ac,hum,vol,gasHeld=false,brakeHeld=false,nitroHeld=false,steeringHeld=0,steeringAngle=0,paused=false,speedKmh=60,fuel=98,lastAnnounced=-1,toast='',toastUntil=0,overspeedLast=0,cameraFollow=0;
+let playerName='سائق العراق',masterVolume=.70,speedLimit=110,voiceEnabled=true,lastOverlayState='';
+try{playerName=(localStorage.iraqPlayerName||playerName).slice(0,18);masterVolume=Math.max(0,Math.min(1,Number(localStorage.iraqSoundVolume??.70)));speedLimit=Math.max(60,Math.min(160,Number(localStorage.iraqSpeedLimit??110)));voiceEnabled=localStorage.iraqVoiceEnabled!=='false'}catch(e){}
+
 let visitedPlaces=new Set(),visitedProvinces=new Set();
 try{visitedPlaces=new Set(JSON.parse(localStorage.iraqPassportPlaces||'[]'));visitedProvinces=new Set(JSON.parse(localStorage.iraqPassportProvinces||'[]'))}catch(e){}
 let base=0;try{at=+localStorage.at||0;base=+localStorage.base||0}catch(e){}if(!trip[at])at=0;
 const stages=[...new Set(trip.map(p=>p.c))];
+const welcomePanel=document.getElementById('welcomePanel'),welcomeTitle=document.getElementById('welcomeTitle');
+const playerNameInput=document.getElementById('playerNameInput'),settingsName=document.getElementById('settingsName');
+const settingsPanel=document.getElementById('settingsPanel'),settingsButton=document.getElementById('settingsButton');
+const volumeSlider=document.getElementById('volumeSlider'),volumeValue=document.getElementById('volumeValue');
+const speedSlider=document.getElementById('speedSlider'),speedValue=document.getElementById('speedValue');
+const voiceCheckbox=document.getElementById('voiceEnabled');
+function syncOverlay(){
+ const showWelcome=state==='start'||state==='win';welcomePanel.style.display=showWelcome?'block':'none';
+ if(lastOverlayState!==state){welcomeTitle.textContent=state==='win'?('أحسنت يا '+playerName+'! أكملت طريق العراق'):('مرحباً '+playerName+' في سباق العراق');document.getElementById('startGameButton').textContent=state==='win'?'العب من جديد':'ابدأ السباق';if(document.activeElement!==playerNameInput)playerNameInput.value=playerName==='سائق العراق'?'':playerName;lastOverlayState=state}
+ settingsButton.style.display='block';
+}
+function loadSettingsIntoPanel(){settingsName.value=playerName==='سائق العراق'?'':playerName;volumeSlider.value=Math.round(masterVolume*100);volumeValue.textContent=Math.round(masterVolume*100)+'%';speedSlider.value=speedLimit;speedValue.textContent=speedLimit+' كم/س';voiceCheckbox.checked=voiceEnabled}
+settingsButton.addEventListener('click',()=>{loadSettingsIntoPanel();settingsPanel.style.display=settingsPanel.style.display==='block'?'none':'block'});
+document.getElementById('closeSettingsButton').addEventListener('click',()=>settingsPanel.style.display='none');
+volumeSlider.addEventListener('input',()=>{masterVolume=Number(volumeSlider.value)/100;volumeValue.textContent=volumeSlider.value+'%';try{localStorage.iraqSoundVolume=masterVolume}catch(e){}});
+speedSlider.addEventListener('input',()=>{speedLimit=Number(speedSlider.value);speedValue.textContent=speedLimit+' كم/س';try{localStorage.iraqSpeedLimit=speedLimit}catch(e){}});
+voiceCheckbox.addEventListener('change',()=>{voiceEnabled=voiceCheckbox.checked;if(!voiceEnabled)stopSpeech();try{localStorage.iraqVoiceEnabled=voiceEnabled}catch(e){}});
+document.getElementById('saveSettingsButton').addEventListener('click',()=>{playerName=(settingsName.value.trim()||'سائق العراق').slice(0,18);try{localStorage.iraqPlayerName=playerName;localStorage.iraqSoundVolume=masterVolume;localStorage.iraqSpeedLimit=speedLimit;localStorage.iraqVoiceEnabled=voiceEnabled}catch(e){}welcomeTitle.textContent='مرحباً '+playerName+' في سباق العراق';settingsPanel.style.display='none';lastOverlayState=''});
+document.getElementById('startGameButton').addEventListener('click',()=>{playerName=(playerNameInput.value.trim()||playerName||'سائق العراق').slice(0,18);try{localStorage.iraqPlayerName=playerName}catch(e){}start();lastOverlayState='';syncOverlay()});
 function save(){try{localStorage.at=at;localStorage.base=base}catch(e){}}
 function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();hum=ac.createOscillator();vol=ac.createGain();hum.type='sawtooth';hum.frequency.value=95;vol.gain.value=.0001;hum.connect(vol).connect(ac.destination);hum.start()}if(ac.state==='suspended')ac.resume()}
-function beep(notes,type){if(!ac||mute)return;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+i*.11;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.2)})}
+function beep(notes,type){if(!ac||mute||masterVolume<=0)return;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+i*.11;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.2*masterVolume,n);g.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.2)})}
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 let state='start',lane=1,px=1,items=[],score=0,lives=3,t=0,spawn=0,road=0,safe=0,last=0,best=0,over=0;
 try{best=+localStorage.best||0}catch(e){}
 const lx=l=>L+R*(l+.5)/3;
-function start(){if(state==='win'){at=0;base=0;score=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=60;fuel=98;paused=false;gasHeld=brakeHeld=nitroHeld=false;steeringHeld=0;steeringAngle=0;cameraFollow=0;announceLocation()}
-function speak(msg){try{if(mute)return;if(window.NativeTts&&typeof window.NativeTts.postMessage==='function'){window.NativeTts.postMessage(msg);return}if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.88;u.pitch=1;u.volume=.95;speechSynthesis.speak(u)}catch(e){}}
+function start(){if(state==='win'){at=0;base=0;score=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=60;fuel=98;paused=false;gasHeld=brakeHeld=nitroHeld=false;steeringHeld=0;steeringAngle=0;cameraFollow=0;lastAnnounced=-1;announceLocation(false)}
+function speak(msg){try{if(mute||!voiceEnabled||masterVolume<=0)return;if(window.NativeTts&&typeof window.NativeTts.postMessage==='function'){window.NativeTts.postMessage('__VOLUME__:'+masterVolume);window.NativeTts.postMessage(msg);return}if(!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.88;u.pitch=1;u.volume=masterVolume;speechSynthesis.speak(u)}catch(e){}}
 function stopSpeech(){try{if(window.NativeTts&&typeof window.NativeTts.postMessage==='function')window.NativeTts.postMessage('__STOP__');if('speechSynthesis'in window)speechSynthesis.cancel()}catch(e){}}
-function announceLocation(){
+function announceLocation(isArrival=false){
  const p=trip[at];if(!p||lastAnnounced===at)return;lastAnnounced=at;
  const newPlace=!visitedPlaces.has(p.n),newProvince=!visitedProvinces.has(p.c);
  if(newPlace){visitedPlaces.add(p.n);score+=100}
  if(newProvince){visitedProvinces.add(p.c);score+=500}
  try{localStorage.iraqPassportPlaces=JSON.stringify([...visitedPlaces]);localStorage.iraqPassportProvinces=JSON.stringify([...visitedProvinces])}catch(e){}
- toast='وصلت '+p.n+'، محافظة '+p.c+(newPlace?' • ختم جديد +100':'');
- if(visitedProvinces.size===7)toast='اكتمل جواز العراق! زرت المحافظات السبع';
+ const sector=p.c==='بغداد'?'، القطاع '+p.sector:'، '+p.c;
+ toast=isArrival?('أحسنت يا '+playerName+'! وصلت '+p.n+sector):('انطلقنا من '+p.n+sector);
+ if(visitedProvinces.size>=7)toast='أحسنت يا '+playerName+'! أكملت المحافظات العراقية السبع';
  toastUntil=Date.now()+5200;speak(toast)
 }
 function pressStart(e){
@@ -130,17 +207,44 @@ function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
 function lookAt(eye,target,up){const z=norm([eye[0]-target[0],eye[1]-target[1],eye[2]-target[2]]),xx=norm(cross(up,z)),yy=cross(z,xx),o=new Float32Array(16);o[0]=xx[0];o[1]=yy[0];o[2]=z[0];o[4]=xx[1];o[5]=yy[1];o[6]=z[1];o[8]=xx[2];o[9]=yy[2];o[10]=z[2];o[12]=-dot(xx,eye);o[13]=-dot(yy,eye);o[14]=-dot(z,eye);o[15]=1;return o}
 function color4(hex){const n=parseInt(hex.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255,1]}
 let vp=new Float32Array(16);
+function makeTaperedVertices(bw,bl,tw,tl){
+ const b=[[-bw/2,-.5,bl/2],[bw/2,-.5,bl/2],[bw/2,-.5,-bl/2],[-bw/2,-.5,-bl/2]];
+ const t=[[-tw/2,.5,tl/2],[tw/2,.5,tl/2],[tw/2,.5,-tl/2],[-tw/2,.5,-tl/2]];
+ const v=[...b,...t],faces=[[0,1,2,0,2,3],[4,7,6,4,6,5],[0,4,5,0,5,1],[1,5,6,1,6,2],[2,6,7,2,7,3],[3,7,4,3,4,0]],out=[];
+ for(const f of faces)for(const id of f)out.push(...v[id]);return new Float32Array(out);
+}
+function makeWheelVertices(){
+ const out=[],n=14;for(let i=0;i<n;i++){const a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n;
+ const p=[-.5,Math.cos(a)*.5,Math.sin(a)*.5],q=[-.5,Math.cos(b)*.5,Math.sin(b)*.5],r=[.5,Math.cos(a)*.5,Math.sin(a)*.5],s=[.5,Math.cos(b)*.5,Math.sin(b)*.5];
+ out.push(...p,...q,...r,...q,...s,...r);out.push(-.5,0,0,...q,...p);out.push(.5,0,0,...r,...s)}
+ return new Float32Array(out);
+}
+function makeMeshBuffer(vertices){const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);return {buffer,count:vertices.length/3}}
+const carBodyMesh=makeMeshBuffer(makeTaperedVertices(1,.98,.84,.82)),carCabinMesh=makeMeshBuffer(makeTaperedVertices(.82,.9,.68,.72)),wheelMesh=makeMeshBuffer(makeWheelVertices());
+function drawMesh3D(mesh,px,py,pz,sx,sy,sz,col){
+ const model=new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,px,py,pz,1]);
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,0,0);
+ gl.uniformMatrix4fv(uMvp,false,matMul(vp,model));gl.uniform4fv(uColor,color4(col));gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+ gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuffer);gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,0,0);
+}
 function drawBox3D(px,py,pz,sx,sy,sz,col){
  const model=new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,px,py,pz,1]);
  gl.uniformMatrix4fv(uMvp,false,matMul(vp,model));gl.uniform4fv(uColor,color4(col));gl.drawArrays(gl.TRIANGLES,0,36);
 }
 function drawCar3D(cx,cz,body,isPlayer){
- for(const side of [-1,1])for(const zoff of [-1.05,1.05])drawBox3D(cx+side*.88,.37,cz+zoff,.38,.7,.62,'#111318');
- drawBox3D(cx,.72,cz,1.95,.72,3.25,body);
- drawBox3D(cx,1.28,cz-.18,1.46,.72,1.72,isPlayer?'#1e2732':'#273743');
- drawBox3D(cx,1.31,cz-.99,1.28,.42,.08,'#9dbac8');drawBox3D(cx,1.31,cz+.66,1.28,.42,.08,'#9dbac8');
- drawBox3D(cx,.88,cz-1.64,.48,.17,.08,'#fff0c4');drawBox3D(cx,.88,cz+1.64,.5,.18,.08,'#e42d37');
- if(isPlayer){drawBox3D(cx,1.64,cz+.2,1.25,.12,2.45,'#17191e');drawBox3D(cx,1.12,cz+1.72,2.05,.18,.18,'#17191e')}
+ for(const side of [-1,1])for(const zoff of [-1.12,1.12]){
+  drawMesh3D(wheelMesh,cx+side*.94,.48,cz+zoff,.34,.84,.84,'#101216');
+  drawMesh3D(wheelMesh,cx+side*1.115,.48,cz+zoff,.035,.42,.42,'#89939a');
+ }
+ drawMesh3D(carBodyMesh,cx,.76,cz,2.02,.82,3.58,body);
+ drawMesh3D(carCabinMesh,cx,1.30,cz-.12,1.58,.96,1.92,isPlayer?'#18232c':'#263b49');
+ drawBox3D(cx,1.48,cz-.83,1.18,.39,.10,'#9bc5d6');drawBox3D(cx,1.48,cz+.63,1.18,.38,.10,'#7598a7');
+ drawBox3D(cx-.78,1.34,cz-.13,.07,.42,1.05,'#7faec0');drawBox3D(cx+.78,1.34,cz-.13,.07,.42,1.05,'#7faec0');
+ drawBox3D(cx,1.80,cz-.10,1.28,.12,1.40,isPlayer?'#1b1c20':'#303b43');
+ drawBox3D(cx-.62,.91,cz-1.79,.42,.16,.08,'#f7f1d0');drawBox3D(cx+.62,.91,cz-1.79,.42,.16,.08,'#f7f1d0');
+ drawBox3D(cx-.67,.90,cz+1.79,.48,.19,.08,isPlayer?'#ff233c':'#f04a40');drawBox3D(cx+.67,.90,cz+1.79,.48,.19,.08,isPlayer?'#ff233c':'#f04a40');
+ drawBox3D(cx,.55,cz+1.84,.82,.12,.08,'#17191e');
+ if(isPlayer){drawBox3D(cx,1.66,cz+1.42,2.12,.13,.20,'#111319');drawBox3D(cx-.79,1.51,cz+1.39,.12,.35,.12,'#1b2028');drawBox3D(cx+.79,1.51,cz+1.39,.12,.35,.12,'#1b2028');drawBox3D(cx,.83,cz+1.91,.62,.24,.07,'#f4f4ed')}
 }
 function drawWorld3D(delta){
  gl.viewport(0,0,world.width,world.height);gl.clearColor(.68,.55,.43,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -164,17 +268,26 @@ function drawWorld3D(delta){
   }
  }
  drawBox3D(-5.1,4.8,-31,.18,7,.2,'#454c52');drawBox3D(5.1,4.8,-31,.18,7,.2,'#454c52');drawBox3D(0,7.4,-31,8.5,1.65,.38,'#173b58');
+ const localPlace=trip[at],landmarkZ=((road*.46)%118)-82;
+ if(localPlace.c==='بغداد'){
+  drawBox3D(14.6,-.20,-46,6,.10,92,'#197f9e');drawBox3D(10.8,.42,landmarkZ,8.2,.48,2.0,'#a99f8c');
+  drawBox3D(7.1,1.05,landmarkZ,.38,1.8,.42,'#d0c8b6');drawBox3D(14.4,1.05,landmarkZ,.38,1.8,.42,'#d0c8b6');
+  drawBox3D(-10.5,5.6,landmarkZ-24,1.2,11.2,1.2,'#b59b73');drawBox3D(-10.5,11.4,landmarkZ-24,2.1,.45,2.1,'#d7bd8c');
+  drawBox3D(10.2,3.2,landmarkZ-34,.75,6.4,.75,'#b9a58b');drawBox3D(10.2,6.4,landmarkZ-34,1.2,.42,1.2,'#e2c9a2');
+ }else if(localPlace.c==='ميسان'){
+  for(let k=0;k<3;k++){const z=landmarkZ-k*13;drawBox3D(8.5,2.2,z,.34,4.4,.34,'#795331');drawBox3D(8.5,4.35,z,2.4,.18,.38,'#2b7048');drawBox3D(8.5,4.55,z,.22,1.8,.30,'#397f4d');drawBox3D(-8.5,2.2,z-5,.34,4.4,.34,'#795331');drawBox3D(-8.5,4.35,z-5,2.4,.18,.38,'#2b7048')}
+ }else if(localPlace.c==='واسط'){drawBox3D(-10,3.4,landmarkZ-18,1.3,6.8,1.3,'#b69b76');drawBox3D(-10,6.9,landmarkZ-18,2.2,.45,2.2,'#ddc69d');drawBox3D(10,2.2,landmarkZ-30,3.2,4.4,5.6,'#aa977b')}
  items.forEach(i=>{if(!i.date)drawCar3D((i.l-1)*3.55,i.z,i.col,false);else drawBox3D((i.l-1)*3.55,.55,i.z,.65,.9,.65,i.gold?'#f4b52d':'#e1b844')});
  if(safe<=0||(safe*10|0)%2)drawCar3D((px-1)*3.55,2.2,'#a91e2c',true);
 }
 function loop(now){const d=Math.min((now-last)/1000,.05)||0;last=now;
 const v=2.4+speedKmh*.15;
 if(state==='play'&&!paused){t+=d;
- const targetSpeed=brakeHeld?34:(nitroHeld&&fuel>0?165:(gasHeld?132:62));
+ const targetSpeed=brakeHeld?34:(nitroHeld&&fuel>0?Math.min(175,speedLimit+20):(gasHeld?speedLimit:Math.min(62,speedLimit)));
  const response=brakeHeld?4.2:(gasHeld?1.35:(nitroHeld?1.55:.62));
  speedKmh+=(targetSpeed-speedKmh)*Math.min(1,d*response);
- if(speedKmh>=110&&Date.now()-overspeedLast>14000){toast='خفف شوية، لا تمشي سريع';toastUntil=Date.now()+4200;speak('خفف شوية، لا تمشي سريع، انتبه للطريق');beep([760,520]);overspeedLast=Date.now();}
- if(speedKmh<95)overspeedLast=0;
+ if(speedKmh>=speedLimit+3&&Date.now()-overspeedLast>14000){toast='خفف شوية، لا تمشي سريع';toastUntil=Date.now()+4200;speak('خفف شوية، لا تمشي سريع، انتبه للطريق');beep([760,520]);overspeedLast=Date.now();}
+ if(speedKmh<speedLimit-8)overspeedLast=0;
  if(nitroHeld&&fuel>0)fuel=Math.max(0,fuel-8*d);else fuel=Math.max(0,fuel-.004*d);
  road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
  if(spawn<=0){spawn=Math.max(.72,1.25-t*.002);const date=Math.random()<.52,gold=date&&Math.random()<.12;items.push({l:Math.random()*3|0,z:-92,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}
@@ -183,10 +296,16 @@ if(state==='play'&&!paused){t+=d;
   else if(safe<=0){i.done=true;safe=1.5;beep([160,110,70],'sawtooth');if(--lives<=0){state='over';over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}}}
  }});
  items=items.filter(i=>!i.gone&&i.z<10);
- leg+=d*(speedKmh/80);const city=trip[at].c;if(state==='play'&&leg>=300/trip.filter(p=>p.c===city).length-.001){leg=0;
- if(at<trip.length-1&&trip[at+1].c===city){at++;beep([660]);announceLocation()}else{score+=500;base=score;over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}
- if(at<trip.length-1){at++;state='next';announceLocation()}else state='win';save();beep([523,659,784,1047,784,1047])}}}
-if(vol&&ac){vol.gain.setTargetAtTime(state==='play'&&!paused&&!mute?.045+speedKmh/5200:0,ac.currentTime,.12);hum.frequency.setTargetAtTime(72+speedKmh*1.45,ac.currentTime,.1)}
+ leg+=d*(speedKmh/60);if(state==='play'&&leg>=38){leg=0;
+ if(at<trip.length-1){const previous=trip[at];at++;score+=250;base=score;over=Date.now();beep([660,880]);announceLocation(true);
+  if(previous.c!==trip[at].c){score+=500;base=score;toast='أحسنت يا '+playerName+'! دخلت محافظة '+trip[at].c;toastUntil=Date.now()+5200;speak(toast)}
+ }else{score+=1000;base=score;state='win';over=Date.now();best=Math.max(best,score);
+  try{localStorage.best=best;localStorage.base=base;localStorage.at=0}catch(e){}
+  toast='مبارك يا '+playerName+'! أكملت مسار العراق';toastUntil=Date.now()+7000;speak(toast);beep([523,659,784,1047,784,1047])
+ }
+ save();
+}}
+if(vol&&ac){vol.gain.setTargetAtTime(state==='play'&&!paused&&!mute?( .045+speedKmh/5200)*masterVolume:0,ac.currentTime,.12);hum.frequency.setTargetAtTime(72+speedKmh*1.45,ac.currentTime,.1)}
 x.clearRect(0,0,W,H);
 x.clearRect(0,0,W,H);
 drawWorld3D(d);
@@ -229,7 +348,7 @@ const current=trip[at],next=trip[Math.min(at+1,trip.length-1)];
  text(place,sx+signW/2,signY+signH*.56,Math.max(14,H*.044),'#fff');
  text('↑                 ↑',sx+signW/2,signY+signH*.94,Math.max(12,H*.034),'#fff');
 });
-text('محافظة '+current.c,W*.5,signY+signH+H*.025,Math.max(11,H*.032),'#fff7d9');
+text('محافظة '+current.c+(current.c==='بغداد'?' • '+current.sector:''),W*.5,signY+signH+H*.025,Math.max(11,H*.032),'#fff7d9');
 // Round minimap on the left.
 const mapX=W*.09,mapY=H*.425,mapR=Math.min(W*.078,H*.155);
 hudCircle(mapX,mapY,mapR,'rgba(12,18,25,.91)','#c8d0d5',3);
@@ -284,6 +403,6 @@ if(state!=='play'){const y=H*.28;x.fillStyle='rgba(8,13,20,.9)';x.fillRect(W*.06
  text(state==='start'?'سباق العراق':state==='win'?'وصلت السماوة!':state==='next'?'أكملت المرحلة!':'عاشت إيدك!',W/2,y+55,32,'#ce1126');
  text(state==='start'?'المرحلة '+(stages.indexOf(trip[at].c)+1)+' من 7: '+trip[at].c:state==='next'?'التالية: '+trip[at].c+' (+500)':'نقاطك: '+score,W/2,y+105,17);
  text('استعمل أزرار المقود والدعس والفرامل أسفل الشاشة',W/2,y+140,Math.min(16,W*.032));text('أفضل نتيجة: '+best,W/2,y+175,16);text('المس للعب',W/2,y+220,24,'#007a3d')}
-requestAnimationFrame(loop)}
+syncOverlay();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script></body></html>
