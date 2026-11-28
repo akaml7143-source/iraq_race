@@ -167,6 +167,7 @@ if(state==='play'&&!paused){t+=d;
  if(at<trip.length-1){at++;state='next';announceLocation()}else state='win';save();beep([523,659,784,1047,784,1047])}}}
 if(vol){vol.gain.value=state==='play'&&!paused&&!mute?.035:0;hum.frequency.value=65+speedKmh*.9}
 x.clearRect(0,0,W,H);
+x.clearRect(0,0,W,H);
 drawWorld3D();
 // Racing-game HUD
 x.fillStyle='rgba(10,14,22,.88)';x.fillRect(0,0,W,82);
@@ -181,10 +182,17 @@ x.fillStyle='rgba(9,15,22,.82)';x.fillRect(12,92,Math.min(220,W*.32),34);
 text('جواز العراق: '+visitedPlaces.size+'/'+trip.length+' منطقة • '+visitedProvinces.size+'/7 محافظات',12+Math.min(220,W*.32)/2,115,Math.min(13,W*.025),'#f3cc73');
 text('النقاط '+score,W*.17,69,14,'#fff');text('❤️ '+Math.max(lives,0),W*.34,69,14,'#fff');
  // speedometer and touch controls
-const rad=Math.min(58,W*.14),sx=W-rad-24,sy=H-rad-22;
+const rad=Math.min(58,W*.14),sx=W-rad-24,sy=H-rad-92;
 x.fillStyle='rgba(7,12,20,.82)';x.beginPath();x.arc(sx,sy,rad,0,Math.PI*2);x.fill();x.strokeStyle='#d9e1e9';x.lineWidth=4;x.stroke();
 text(String(Math.round(speedKmh)),sx,sy+3,Math.max(20,rad*.55),'#fff');text('كم/س',sx,sy+rad*.43,12,'#f3c45b');
 function pedal(cx,cy,label,active,color){x.fillStyle=active?color:'rgba(8,13,22,.78)';x.beginPath();x.arc(cx,cy,Math.max(25,Math.min(37,W*.09)),0,7);x.fill();x.strokeStyle='#d5dce5';x.lineWidth=2;x.stroke();text(label,cx,cy+6,Math.max(13,W*.035),'#fff')}
+// Compact route minimap and progress beacon
+const mx=62,my=H-174;
+x.fillStyle='rgba(7,12,20,.84)';x.fillRect(12,my-50,100,100);
+x.strokeStyle='#aeb9c4';x.lineWidth=2;x.strokeRect(12,my-50,100,100);
+x.strokeStyle='#4b6473';x.lineWidth=7;x.beginPath();x.moveTo(mx-18,my+36);x.lineTo(mx-5,my+10);x.lineTo(mx+17,my-8);x.lineTo(mx+4,my-32);x.stroke();
+x.fillStyle='#f1c44e';x.beginPath();x.arc(mx-18+(visitedPlaces.size%5)*7,my+36-(visitedPlaces.size%7)*10,5,0,Math.PI*2);x.fill();
+text('خريطة الطريق',mx,my-57,12,'#fff');
 pedal(W*.13,H-55,'◀',false,'#2377b9');pedal(W*.29,H-55,'▶',false,'#2377b9');pedal(W*.49,H-55,'⚡',nitroHeld,'#d49a21');pedal(W*.70,H-55,'فرامل',brakeHeld,'#b43b42');
 pedal(W*.86,H-55,'دعس',gasHeld,'#218b55');
 if(toast&&Date.now()<toastUntil){x.fillStyle='rgba(4,57,39,.92)';x.fillRect(W*.12,H*.17,W*.76,48);text(toast,W/2,H*.17+31,Math.min(21,W*.043),'#fff')}
