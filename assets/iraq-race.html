@@ -1,16 +1,22 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>سباق العراق</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8c47a;touch-action:none}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8c47a;touch-action:none}canvas{display:block;position:absolute;inset:0;width:100%;height:100%}#world{z-index:0}#c{z-index:1;background:transparent}</style></head><body><canvas id="c"></canvas>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d');let W,H,L,R;
-function size(){W=c.width=innerWidth;H=c.height=innerHeight;R=Math.min(W*.76,420);L=(W-R)/2}size();onresize=size;
+const c=document.getElementById('c'),x=c.getContext('2d');
+const world=document.createElement('canvas');world.id='world';document.body.insertBefore(world,c);
+const gl=world.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
+let W,H,L,R;
+function size(){W=c.width=innerWidth;H=c.height=innerHeight;world.width=W;world.height=H;R=Math.min(W*.76,420);L=(W-R)/2;if(gl)gl.viewport(0,0,W,H)}size();onresize=size;
+if(!gl){x.fillStyle='#111';x.fillRect(0,0,innerWidth,innerHeight);x.fillStyle='#fff';x.font='20px sans-serif';x.fillText('هذا الجهاز لا يدعم WebGL ثلاثي الأبعاد',20,50)}
 const trip=`ميسان:العمارة،علي الغربي،كميت،الميمونة،السلام،المجر الكبير،قلعة صالح،العزير،الكحلاء،المشرح
-الكوت:الكوت،شيخ سعد،النعمانية،الأحرار،الحي،الموفقية،بدرة،جصان،العزيزية،الزبيدية،الصويرة
-الحلة:الحلة،المحاويل،المسيب،الإسكندرية،أبي غرق،الكفل،الهاشمية،القاسم،المدحتية،الشوملي
+واسط:الكوت،شيخ سعد،النعمانية،الأحرار،الحي،الموفقية،بدرة،جصان،العزيزية،الزبيدية،الصويرة
+بابل:الحلة،المحاويل،المسيب،الإسكندرية،أبي غرق،الكفل،الهاشمية،القاسم،المدحتية،الشوملي
 بغداد:الرصافة،الكرخ،الأعظمية،الكاظمية،مدينة الصدر،المدائن،التاجي،الطارمية،أبو غريب،المحمودية،اليوسفية
 النجف:النجف،الكوفة،الحيدرية،العباسية،الحرية،المناذرة،الحيرة،المشخاب،القادسية
 كربلاء:كربلاء،الحر،الحسينية،الهندية،الخيرات،الجدول الغربي،عين التمر
-السماوة:السماوة،الرميثة،المجد،الهلال،النجمي،الوركاء،السوير،الخضر،السلمان،بصية`.split('\n').flatMap(r=>{const[c,a]=r.split(':');return a.split('،').map(n=>({c,n}))});
+المثنى:السماوة،الرميثة،المجد،الهلال،النجمي،الوركاء،السوير،الخضر،السلمان،بصية`.split('\n').flatMap(r=>{const[c,a]=r.split(':');return a.split('،').map(n=>({c,n}))});
 let at=0,leg=0,mute=false,ac,hum,vol,gasHeld=false,brakeHeld=false,nitroHeld=false,paused=false,speedKmh=72,fuel=98,lastAnnounced=-1,toast='',toastUntil=0,overspeedLast=0;
+let visitedPlaces=new Set(),visitedProvinces=new Set();
+try{visitedPlaces=new Set(JSON.parse(localStorage.iraqPassportPlaces||'[]'));visitedProvinces=new Set(JSON.parse(localStorage.iraqPassportProvinces||'[]'))}catch(e){}
 let base=0;try{at=+localStorage.at||0;base=+localStorage.base||0}catch(e){}if(!trip[at])at=0;
 const stages=[...new Set(trip.map(p=>p.c))];
 function save(){try{localStorage.at=at;localStorage.base=base}catch(e){}}
@@ -22,7 +28,16 @@ try{best=+localStorage.best||0}catch(e){}
 const lx=l=>L+R*(l+.5)/3;
 function start(){while(at&&trip[at-1].c===trip[at].c)at--;if(state==='win'){at=0;base=0;save()}leg=0;state='play';lane=px=1;items=[];t=spawn=safe=0;score=base;lives=5;speedKmh=72;fuel=98;paused=false;lastAnnounced=at-1;announceLocation()}
 function speak(msg){try{if(!('speechSynthesis'in window))return; speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(msg);u.lang='ar-IQ';u.rate=.92;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
-function announceLocation(){const p=trip[at];if(!p||lastAnnounced===at)return;lastAnnounced=at;toast='وصلت '+p.n+' - '+p.c;toastUntil=Date.now()+4200;speak(toast)}
+function announceLocation(){
+ const p=trip[at];if(!p||lastAnnounced===at)return;lastAnnounced=at;
+ const newPlace=!visitedPlaces.has(p.n),newProvince=!visitedProvinces.has(p.c);
+ if(newPlace){visitedPlaces.add(p.n);score+=100}
+ if(newProvince){visitedProvinces.add(p.c);score+=500}
+ try{localStorage.iraqPassportPlaces=JSON.stringify([...visitedPlaces]);localStorage.iraqPassportProvinces=JSON.stringify([...visitedProvinces])}catch(e){}
+ toast='وصلت '+p.n+'، محافظة '+p.c+(newPlace?' • ختم جديد +100':'');
+ if(visitedProvinces.size===7)toast='اكتمل جواز العراق! زرت المحافظات السبع';
+ toastUntil=Date.now()+5200;speak(toast)
+}
 function pressStart(e){audio();const r=c.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
  if(cy<75&&cx>W-90){paused=!paused;return}
  if(cy<75&&cx<90){mute=!mute;return}
@@ -70,37 +85,99 @@ function drawLocationSigns(){
  panels.forEach((p,i)=>{const cx=L+R/2+(i===0?-(sw/2+gap/2):(sw/2+gap/2));x.fillStyle='#064d32';x.fillRect(cx-sw/2,y,sw,sh);x.strokeStyle='#f5e8c5';x.lineWidth=3;x.strokeRect(cx-sw/2,y,sw,sh);x.fillStyle='#fff';x.textAlign='center';x.direction='rtl';x.font='bold '+Math.max(9,Math.min(14,R*.034))+'px sans-serif';x.fillText(p[0],cx,y+21);x.font='bold '+Math.max(11,Math.min(17,R*.041))+'px sans-serif';x.fillText(p[1],cx,y+44)});
  x.fillStyle='#555';x.fillRect(L+R*.08,y+sh,R*.84,5);
 }
+
+/* Lightweight offline WebGL driving world: procedural 3D road, city blocks and cars. */
+const vsSource='attribute vec3 aPosition; uniform mat4 uMvp; void main(){gl_Position=uMvp*vec4(aPosition,1.0);}';
+const fsSource='precision mediump float; uniform vec4 uColor; void main(){gl_FragColor=uColor;}';
+function makeShader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh}
+const program=gl.createProgram();gl.attachShader(program,makeShader(gl.VERTEX_SHADER,vsSource));gl.attachShader(program,makeShader(gl.FRAGMENT_SHADER,fsSource));gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+const cubeVertices=new Float32Array([
+-.5,-.5,.5,.5,-.5,.5,.5,.5,.5, -.5,-.5,.5,.5,.5,.5,-.5,.5,.5,
+.5,-.5,-.5,-.5,-.5,-.5,-.5,.5,-.5, .5,-.5,-.5,-.5,.5,-.5,.5,.5,-.5,
+-.5,-.5,-.5,-.5,-.5,.5,-.5,.5,.5, -.5,-.5,-.5,-.5,.5,.5,-.5,.5,-.5,
+.5,-.5,.5,.5,-.5,-.5,.5,.5,-.5, .5,-.5,.5,.5,.5,-.5,.5,.5,.5,
+-.5,.5,.5,.5,.5,.5,.5,.5,-.5, -.5,.5,.5,.5,.5,-.5,-.5,.5,-.5,
+-.5,-.5,-.5,.5,-.5,-.5,.5,-.5,.5, -.5,-.5,-.5,.5,-.5,.5,-.5,-.5,.5
+]);
+const cubeBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cubeBuffer);gl.bufferData(gl.ARRAY_BUFFER,cubeVertices,gl.STATIC_DRAW);
+const aPosition=gl.getAttribLocation(program,'aPosition'),uMvp=gl.getUniformLocation(program,'uMvp'),uColor=gl.getUniformLocation(program,'uColor');
+gl.enableVertexAttribArray(aPosition);gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,0,0);gl.enable(gl.DEPTH_TEST);
+function matMul(a,b){const o=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++)o[col*4+row]=a[row]*b[col*4]+a[4+row]*b[col*4+1]+a[8+row]*b[col*4+2]+a[12+row]*b[col*4+3];return o}
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far),o=new Float32Array(16);o[0]=f/aspect;o[5]=f;o[10]=(far+near)*nf;o[11]=-1;o[14]=2*far*near*nf;return o}
+function norm(v){const n=Math.hypot(v[0],v[1],v[2])||1;return v.map(a=>a/n)}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function lookAt(eye,target,up){const z=norm([eye[0]-target[0],eye[1]-target[1],eye[2]-target[2]]),xx=norm(cross(up,z)),yy=cross(z,xx),o=new Float32Array(16);o[0]=xx[0];o[1]=yy[0];o[2]=z[0];o[4]=xx[1];o[5]=yy[1];o[6]=z[1];o[8]=xx[2];o[9]=yy[2];o[10]=z[2];o[12]=-dot(xx,eye);o[13]=-dot(yy,eye);o[14]=-dot(z,eye);o[15]=1;return o}
+function color4(hex){const n=parseInt(hex.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255,1]}
+let vp=new Float32Array(16);
+function drawBox3D(px,py,pz,sx,sy,sz,col){
+ const model=new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,px,py,pz,1]);
+ gl.uniformMatrix4fv(uMvp,false,matMul(vp,model));gl.uniform4fv(uColor,color4(col));gl.drawArrays(gl.TRIANGLES,0,36);
+}
+function drawCar3D(cx,cz,body,isPlayer){
+ for(const side of [-1,1])for(const zoff of [-1.05,1.05])drawBox3D(cx+side*.88,.37,cz+zoff,.38,.7,.62,'#111318');
+ drawBox3D(cx,.72,cz,1.95,.72,3.25,body);
+ drawBox3D(cx,1.28,cz-.18,1.46,.72,1.72,isPlayer?'#1e2732':'#273743');
+ drawBox3D(cx,1.31,cz-.99,1.28,.42,.08,'#9dbac8');drawBox3D(cx,1.31,cz+.66,1.28,.42,.08,'#9dbac8');
+ drawBox3D(cx,.88,cz-1.64,.48,.17,.08,'#fff0c4');drawBox3D(cx,.88,cz+1.64,.5,.18,.08,'#e42d37');
+ if(isPlayer){drawBox3D(cx,1.64,cz+.2,1.25,.12,2.45,'#17191e');drawBox3D(cx,1.12,cz+1.72,2.05,.18,.18,'#17191e')}
+}
+function drawWorld3D(){
+ gl.viewport(0,0,world.width,world.height);gl.clearColor(.49,.59,.68,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const camX=(px-1)*.42,proj=perspective(1.02,W/H,.1,180),view=lookAt([camX,7.2,13.5],[camX*.2,0,-23],[0,1,0]);vp=matMul(proj,view);
+ drawBox3D(0,17,-105,13,9,.3,'#edb77f');
+ drawBox3D(0,-.45,-43,12,.5,115,'#383c43');
+ drawBox3D(-6.25,-.25,-43,1,.5,115,'#b9b3a7');drawBox3D(6.25,-.25,-43,1,.5,115,'#b9b3a7');
+ drawBox3D(-5.72,.05,-43,.13,.25,115,'#dfbd61');drawBox3D(5.72,.05,-43,.13,.25,115,'#dfbd61');
+ const roadShift=road%9;
+ for(let z=-105+roadShift;z<12;z+=9){drawBox3D(-1.85,-.16,z,.12,.04,3.7,'#e8e5d9');drawBox3D(1.85,-.16,z,.12,.04,3.7,'#e8e5d9')}
+ for(const side of [-1,1]){
+  drawBox3D(side*6.7,.35,-43,.42,.8,115,'#24292e');
+  for(let j=0;j<12;j++){
+   const z=((road*.72+j*13.5)%145)-125,bw=3.3+(j%3)*.6,bh=5+(j%4)*1.5,bx=side*(9.3+(j%2)*2.3);
+   drawBox3D(bx,bh/2,z,bw,bh,6.8,['#958779','#b7a58e','#817e7b','#c1ad91'][j%4]);
+   drawBox3D(bx-side*(bw/2+.04),bh*.53,z,.06,bh*.43,1.05,'#536b76');
+   drawBox3D(bx-side*(bw/2+.04),bh*.53,z-1.9,.06,bh*.43,1.05,'#536b76');
+   const tz=((road*.8+j*18)%150)-130,tx=side*7.2;
+   drawBox3D(tx,1.65,tz,.24,3.3,.24,'#765333');drawBox3D(tx,3.45,tz,1.8,.32,.32,'#1e6041');drawBox3D(tx,3.55,tz,.35,1.5,1.5,'#28714a');
+   drawBox3D(side*6.1,3.1,tz-4,.12,6.1,.12,'#42474a');drawBox3D(side*6.1,6.0,tz-4.6,1.1,.12,.12,'#42474a');drawBox3D(side*5.7,5.9,tz-4.6,.55,.14,.3,'#ffe2a3');
+  }
+ }
+ drawBox3D(-5.1,4.8,-31,.18,7,.2,'#454c52');drawBox3D(5.1,4.8,-31,.18,7,.2,'#454c52');drawBox3D(0,7.4,-31,8.5,1.65,.38,'#173b58');
+ items.forEach(i=>{if(!i.date)drawCar3D((i.l-1)*3.55,i.z,i.col,false);else drawBox3D((i.l-1)*3.55,.55,i.z,.65,.9,.65,i.gold?'#f4b52d':'#e1b844')});
+ if(safe<=0||(safe*10|0)%2)drawCar3D((px-1)*3.55,2.2,'#a91e2c',true);
+}
 function loop(now){const d=Math.min((now-last)/1000,.05)||0;last=now;
-const v=H*(.20+speedKmh/210);
+const v=5+speedKmh*.11;
 if(state==='play'&&!paused){t+=d;
  speedKmh=Math.max(35,Math.min(nitroHeld?235:190,speedKmh+(gasHeld?92:0)*d-(brakeHeld?145:10)*d));
  if(speedKmh>=150&&Date.now()-overspeedLast>10000){speak('خفف شوية، انتبه للطريق');overspeedLast=Date.now();}
  if(nitroHeld&&fuel>0){speedKmh=Math.min(235,speedKmh+65*d);fuel=Math.max(0,fuel-4*d)}else fuel=Math.max(0,fuel-.012*d*(speedKmh/100));
  road+=v*d;spawn-=d;safe-=d;px+=(lane-px)*Math.min(1,d*14);
- if(spawn<=0){spawn=Math.max(.5,.9-t*.003);const date=Math.random()<.65,gold=date&&Math.random()<.15;items.push({l:Math.random()*3|0,y:-80,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}
- const py=H*.82;
- items.forEach(i=>{i.y+=v*d;if(!i.done&&Math.abs(i.y-py)<R*.28&&Math.abs(i.l-px)<.6){
-  if(i.date){i.done=i.gone=true;score+=i.gold?50:10;beep([880,1320])}else if(safe<=0){i.done=true;safe=1.5;beep([160,110,70],'sawtooth');if(--lives<=0){state='over';over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}}}}});
- items=items.filter(i=>!i.gone&&i.y<H+100);
- leg+=d;const city=trip[at].c;if(state==='play'&&leg>=300/trip.filter(p=>p.c===city).length-.001){leg=0;
+ if(spawn<=0){spawn=Math.max(.72,1.25-t*.002);const date=Math.random()<.52,gold=date&&Math.random()<.12;items.push({l:Math.random()*3|0,z:-92,date,gold,col:['#1d6fd1','#f2f2f2','#f2a900','#7b3fb5'][Math.random()*4|0]})}
+ items.forEach(i=>{i.z+=v*d;if(!i.done&&i.z>1&&i.z<4.4&&Math.abs(i.l-px)<.48){
+  if(i.date){i.done=i.gone=true;score+=i.gold?100:25;beep([880,1320])}
+  else if(safe<=0){i.done=true;safe=1.5;beep([160,110,70],'sawtooth');if(--lives<=0){state='over';over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}}}
+ }});
+ items=items.filter(i=>!i.gone&&i.z<10);
+ leg+=d*(speedKmh/80);const city=trip[at].c;if(state==='play'&&leg>=300/trip.filter(p=>p.c===city).length-.001){leg=0;
  if(at<trip.length-1&&trip[at+1].c===city){at++;beep([660]);announceLocation()}else{score+=500;base=score;over=Date.now();best=Math.max(best,score);try{localStorage.best=best}catch(e){}
  if(at<trip.length-1){at++;state='next';announceLocation()}else state='win';save();beep([523,659,784,1047,784,1047])}}}
 if(vol){vol.gain.value=state==='play'&&!paused&&!mute?.035:0;hum.frequency.value=65+speedKmh*.9}
-x.fillStyle='#e8c47a';x.fillRect(0,0,W,H);
-x.fillStyle='#30343b';x.beginPath();x.moveTo(L+R*.38,0);x.lineTo(L+R*.62,0);x.lineTo(L+R,H);x.lineTo(L,H);x.closePath();x.fill();
-x.fillStyle='#ce1126';x.fillRect(L-8,0,8,H);x.fillRect(L+R,0,8,H);drawRoadside();
-x.fillStyle='#e9e5dc';for(let l=1;l<3;l++)for(let y=road%95-95;y<H;y+=95){const p=y/H,xx=L+R*(.5+(l-1)*(.12+.22*p));x.fillRect(xx-2-p*2,y,4+p*4,25+p*38)}
-x.fillStyle='#f2c94c';x.fillRect(L+R*.03,0,3,H);x.fillRect(L+R*.97,0,3,H);
-for(let y=road%190-190;y<H+60;y+=190){text('🌴',L/2,y,Math.max(30,L*.8));text('🌴',W-L/2,y+95,Math.max(30,L*.8))}drawLocationSigns();
-items.forEach(i=>{if(i.date){x.fillStyle=i.gold?'#ff7a00':'#ffd23f';x.beginPath();x.arc(lx(i.l),i.y,R*.09,0,7);x.fill();text(i.gold?'50':'10',lx(i.l),i.y+6,R*.07)}else enemyCar(lx(i.l),i.y,i.col)});
-if(safe<=0||(safe*10|0)%2)playerCar(lx(px),H*.82);
+drawWorld3D();
 // Racing-game HUD
 x.fillStyle='rgba(10,14,22,.88)';x.fillRect(0,0,W,82);
 text('XP '+Math.floor(score/10),W*.13,29,15,'#45d5d0');text('🏆 '+Math.floor(score/5),W*.29,29,15,'#f4c34f');
 text('سباق العراق',W/2,38,Math.min(29,W*.055),'#fff');
 text('⛽ '+Math.floor(fuel)+'%',W*.83,30,16,'#fff');
 text(mute?'🔇':'🔊',W-34,70,23,'#fff');text('Ⅱ',W-78,70,22,'#fff');
-text(trip[at].c+' • '+trip[at].n,W/2,70,Math.min(17,W*.035),'#f6d58a');
+text('محافظة '+trip[at].c+' • '+trip[at].n,W/2,70,Math.min(17,W*.035),'#f6d58a');
+x.fillStyle='rgba(17,52,76,.9)';x.fillRect(W*.25,H*.13,W*.5,47);x.strokeStyle='#d9e3ed';x.lineWidth=2;x.strokeRect(W*.25,H*.13,W*.5,47);
+text('لوحة الطريق: '+trip[at].n+' / '+trip[at].c,W*.5,H*.13+29,Math.min(18,W*.037),'#fff');
+x.fillStyle='rgba(9,15,22,.82)';x.fillRect(12,92,Math.min(220,W*.32),34);
+text('جواز العراق: '+visitedPlaces.size+'/'+trip.length+' منطقة • '+visitedProvinces.size+'/7 محافظات',12+Math.min(220,W*.32)/2,115,Math.min(13,W*.025),'#f3cc73');
 text('النقاط '+score,W*.17,69,14,'#fff');text('❤️ '+Math.max(lives,0),W*.34,69,14,'#fff');
  // speedometer and touch controls
 const rad=Math.min(58,W*.14),sx=W-rad-24,sy=H-rad-22;
@@ -111,7 +188,7 @@ pedal(W*.13,H-55,'◀',false,'#2377b9');pedal(W*.29,H-55,'▶',false,'#2377b9');
 pedal(W*.86,H-55,'دعس',gasHeld,'#218b55');
 if(toast&&Date.now()<toastUntil){x.fillStyle='rgba(4,57,39,.92)';x.fillRect(W*.12,H*.17,W*.76,48);text(toast,W/2,H*.17+31,Math.min(21,W*.043),'#fff')}
 if(paused){x.fillStyle='rgba(0,0,0,.62)';x.fillRect(0,0,W,H);text('اللعبة متوقفة مؤقتاً',W/2,H*.48,27,'#fff');text('المس زر الإيقاف بالأعلى للمتابعة',W/2,H*.55,15,'#f5d58a')}
-if(state!=='play'){const y=H*.28;x.fillStyle='#fff';x.fillRect(W*.06,y,W*.88,250);
+if(state!=='play'){const y=H*.28;x.fillStyle='rgba(8,13,20,.9)';x.fillRect(W*.06,y,W*.88,250);x.strokeStyle='#d8b66a';x.lineWidth=2;x.strokeRect(W*.06,y,W*.88,250);
  text(state==='start'?'سباق العراق':state==='win'?'وصلت السماوة!':state==='next'?'أكملت المرحلة!':'عاشت إيدك!',W/2,y+55,32,'#ce1126');
  text(state==='start'?'المرحلة '+(stages.indexOf(trip[at].c)+1)+' من 7: '+trip[at].c:state==='next'?'التالية: '+trip[at].c+' (+500)':'نقاطك: '+score,W/2,y+105,17);
  text('المس اليمين أو اليسار للتحرك',W/2,y+140,16);text('أفضل نتيجة: '+best,W/2,y+175,16);text('المس للعب',W/2,y+220,24,'#007a3d')}
